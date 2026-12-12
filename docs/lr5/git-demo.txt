@@ -1,0 +1,15 @@
+$ git merge feature/lr5-diagrams
+Auto-merging README.md
+CONFLICT (content): Merge conflict in README.md
+Automatic merge failed; fix conflicts and then commit the result.
+
+$ git status --short
+UU README.md
+
+$ git add README.md && git commit -m "[LR5] Resolve README conflict"
+[develop d086d85] [LR5] Resolve README conflict
+
+$ git status --porcelain && git show HEAD:README.md
+# ChitZal
+LR5 status: diagrams verified
+LR5 status: tests verified

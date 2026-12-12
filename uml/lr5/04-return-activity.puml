@@ -1,0 +1,36 @@
+@startuml
+skinparam defaultFontName DejaVu Sans
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam monochrome true
+start
+if (Выдача закрыта?) then (да)
+  :Вернуть LoanAlreadyClosedError;
+  stop
+else (нет)
+endif
+:Определить фактическую дату возврата;
+if (Дата, тариф и состояние допустимы?) then (да)
+else (нет)
+  :Вернуть ошибку валидации;
+  stop
+endif
+:Вычислить число дней просрочки;
+if (Просрочка больше нуля?) then (да)
+  :Определить, впервые ли выявлена просрочка;
+  :Рассчитать штраф с учётом лимита;
+  :Создать Fine и добавить его к Loan;
+else (нет)
+endif
+:Записать дату возврата и статус CLOSED;
+if (Экземпляр деактивирован?) then (да)
+else (нет)
+  :Перевести Copy в AVAILABLE;
+endif
+if (Просрочка впервые выявлена при возврате?) then (да)
+  :Уведомить подписчиков о событии OVERDUE;
+else (нет)
+endif
+:Уведомить подписчиков о событии RETURNED;
+stop
+@enduml
