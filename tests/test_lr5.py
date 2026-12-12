@@ -1,7 +1,15 @@
 import unittest
 from datetime import date
 
-from domain_models import Copy, CopyState, Fine, Loan, LoanAlreadyClosedError, LoanStatus, Reader
+from domain_models import (
+    Copy,
+    CopyState,
+    Fine,
+    Loan,
+    LoanAlreadyClosedError,
+    LoanStatus,
+    Reader,
+)
 from observers import AuditLogObserver, NotificationObserver, QueuedNotifier
 
 
@@ -16,8 +24,8 @@ class RecordingNotifier:
 
 class Lab5Scenarios(unittest.TestCase):
     def setUp(self):
-        self.reader = Reader('reader')
-        self.copy = Copy('INV-501')
+        self.reader = Reader("reader")
+        self.copy = Copy("INV-501")
         self.loan = Loan(1, self.reader, self.copy, issue_date=date(2026, 9, 1))
         self.audit = AuditLogObserver()
         self.loan.attach(self.audit)
@@ -29,7 +37,7 @@ class Lab5Scenarios(unittest.TestCase):
         self.assertIs(self.loan.status, LoanStatus.CLOSED)
         self.assertIs(self.copy.state, CopyState.AVAILABLE)
         self.assertEqual(self.loan.getFines(), ())
-        self.assertTrue(self.audit.records[0].endswith('event=RETURNED'))
+        self.assertTrue(self.audit.records[0].endswith("event=RETURNED"))
 
     def test_overdue_check_prevents_duplicate_notification(self):
         self.assertTrue(self.loan.checkOverdue(date(2026, 9, 16)))
@@ -37,7 +45,9 @@ class Lab5Scenarios(unittest.TestCase):
         self.assertFalse(self.loan.checkOverdue(date(2026, 9, 17)))
         self.loan.registerReturn(date(2026, 9, 18))
         self.assertEqual(self.reader.totalDebt, 150.0)
-        self.assertEqual([x.split('event=')[-1] for x in self.audit.records], ['OVERDUE', 'RETURNED'])
+        self.assertEqual(
+            [x.split("event=")[-1] for x in self.audit.records], ["OVERDUE", "RETURNED"]
+        )
         with self.assertRaises(LoanAlreadyClosedError):
             self.loan.registerReturn(date(2026, 9, 19))
         self.assertEqual(len(self.loan.getFines()), 1)
@@ -53,7 +63,7 @@ class Lab5Scenarios(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.loan.registerReturn(date(2026, 8, 31))
         with self.assertRaises(ValueError):
-            self.loan.registerReturn(date(2026, 9, 18), daily_rate=float('nan'))
+            self.loan.registerReturn(date(2026, 9, 18), daily_rate=float("nan"))
         self.assertIs(self.loan.status, LoanStatus.ACTIVE)
         self.assertEqual(self.loan.getFines(), ())
         self.assertEqual(self.audit.records, [])
@@ -66,9 +76,9 @@ class Lab5Scenarios(unittest.TestCase):
         self.assertEqual(transport.delivered, [])
         self.assertTrue(notifier.deliverNext())
         self.assertEqual(len(transport.delivered), 1)
-        self.assertIn('RETURNED', transport.delivered[0][1])
+        self.assertIn("RETURNED", transport.delivered[0][1])
         self.assertIsNone(notifier.deliverNext())
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

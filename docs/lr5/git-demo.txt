@@ -1,27 +1,15 @@
-$ git merge --no-ff feature/loan
+$ git merge feature/lr5-diagrams
 Auto-merging README.md
 CONFLICT (content): Merge conflict in README.md
 Automatic merge failed; fix conflicts and then commit the result.
 
 $ git status --short
 UU README.md
-M  src/domain_models.py
-M  src/observers.py
 
-$ git add README.md
-$ git commit -m "Merge loan model and resolve README"
-[develop 7778bf2] Merge loan model and resolve README
+$ git add README.md && git commit -m "[LR5] Resolve README conflict"
+[develop d086d85] [LR5] Resolve README conflict
 
-$ git branch --list
-* develop
-  feature/loan
-  feature/uml
-  main
-
-$ git --no-pager log --graph --oneline --all --decorate
-*   7778bf2 (HEAD -> develop) Merge loan model and resolve README
-|\
-| * d69bd81 (feature/loan) Model loan lifecycle and queued notifications
-* | 700ecb9 (feature/uml) Add LR5 UML diagrams
-|/
-* 0767161 (main) Import LR4 prototype
+$ git status --porcelain && git show HEAD:README.md
+# ChitZal
+LR5 status: diagrams verified
+LR5 status: tests verified

@@ -1,11 +1,22 @@
-from datetime import date, timedelta
 import unittest
+from datetime import date, timedelta
+
 from domain_models import (
-    Author, Category, Copy, Loan, Reader, Book, Journal, EBook,
-    PublicationDescription, BookDetails, JournalDetails, EBookDetails,
+    Author,
+    Book,
+    BookDetails,
+    Category,
+    Copy,
+    EBook,
+    EBookDetails,
+    Journal,
+    JournalDetails,
+    Loan,
+    PublicationDescription,
+    Reader,
 )
-from factories import Catalog, BookCreator, JournalCreator, EBookCreator
-from observers import NotificationObserver, AuditLogObserver
+from factories import BookCreator, Catalog, EBookCreator, JournalCreator
+from observers import AuditLogObserver, NotificationObserver
 
 
 class Lab4PatternsTests(unittest.TestCase):
@@ -15,17 +26,35 @@ class Lab4PatternsTests(unittest.TestCase):
         cat_fiction = Category(10, "Художественная литература")
         cat_it = Category(20, "Информационные технологии")
 
-        b = BookCreator().registerInCatalog(catalog, PublicationDescription(
-            "Мастер и Маргарита", cat_fiction, 2022,
-            BookDetails("978-5-01", 480), (author,),
-        ))
-        j = JournalCreator().registerInCatalog(catalog, PublicationDescription(
-            "Вестник ИТ", cat_it, 2025, JournalDetails("2070-1234", 4),
-        ))
-        e = EBookCreator().registerInCatalog(catalog, PublicationDescription(
-            "Паттерны ООП", cat_it, 2024,
-            EBookDetails("978-5-03", "https://lib.local/3"), (author,),
-        ))
+        b = BookCreator().registerInCatalog(
+            catalog,
+            PublicationDescription(
+                "Мастер и Маргарита",
+                cat_fiction,
+                2022,
+                BookDetails("978-5-01", 480),
+                (author,),
+            ),
+        )
+        j = JournalCreator().registerInCatalog(
+            catalog,
+            PublicationDescription(
+                "Вестник ИТ",
+                cat_it,
+                2025,
+                JournalDetails("2070-1234", 4),
+            ),
+        )
+        e = EBookCreator().registerInCatalog(
+            catalog,
+            PublicationDescription(
+                "Паттерны ООП",
+                cat_it,
+                2024,
+                EBookDetails("978-5-03", "https://lib.local/3"),
+                (author,),
+            ),
+        )
 
         self.assertIsInstance(b, Book)
         self.assertEqual(b.getType(), "Книга")
@@ -67,12 +96,26 @@ class Lab4PatternsTests(unittest.TestCase):
         cat = Category(1, "Проектирование ПО")
 
         creator = BookCreator()
-        book1 = creator.registerInCatalog(catalog, PublicationDescription(
-            "Паттерны", cat, 2020, BookDetails("978-1", 366), (a1, a2),
-        ))
-        creator.registerInCatalog(catalog, PublicationDescription(
-            "Рефакторинг", cat, 2021, BookDetails("978-2", 448), (a2,),
-        ))
+        book1 = creator.registerInCatalog(
+            catalog,
+            PublicationDescription(
+                "Паттерны",
+                cat,
+                2020,
+                BookDetails("978-1", 366),
+                (a1, a2),
+            ),
+        )
+        creator.registerInCatalog(
+            catalog,
+            PublicationDescription(
+                "Рефакторинг",
+                cat,
+                2021,
+                BookDetails("978-2", 448),
+                (a2,),
+            ),
+        )
 
         c1, c2 = Copy("INV-201"), Copy("INV-202")
         book1.addCopy(c1)
@@ -96,7 +139,10 @@ class Lab4PatternsTests(unittest.TestCase):
         catalog = Catalog()
         cat = Category(1, "ИТ")
         issue = PublicationDescription(
-            "Вестник", cat, 2025, JournalDetails("2070-1234", 4),
+            "Вестник",
+            cat,
+            2025,
+            JournalDetails("2070-1234", 4),
         )
 
         with self.assertRaisesRegex(ValueError, "BookDetails"):
@@ -108,9 +154,15 @@ class Lab4PatternsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "уже существует"):
             creator.registerInCatalog(catalog, issue)
 
-        second = creator.registerInCatalog(catalog, PublicationDescription(
-            "Вестник", cat, 2025, JournalDetails("2070-1234", 5),
-        ))
+        second = creator.registerInCatalog(
+            catalog,
+            PublicationDescription(
+                "Вестник",
+                cat,
+                2025,
+                JournalDetails("2070-1234", 5),
+            ),
+        )
         self.assertEqual(list(catalog.createIterator()), [first, second])
 
 

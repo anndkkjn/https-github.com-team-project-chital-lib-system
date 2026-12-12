@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -8,6 +9,8 @@ from typing import Protocol, TypeVar
 
 
 class CopyState(Enum):
+    """Состояния библиотечного экземпляра."""
+
     AVAILABLE = "AVAILABLE"
     ISSUED = "ISSUED"
     RESERVED = "RESERVED"
@@ -16,12 +19,16 @@ class CopyState(Enum):
 
 
 class LoanStatus(Enum):
+    """Состояния выдачи."""
+
     ACTIVE = "ACTIVE"
     OVERDUE = "OVERDUE"
     CLOSED = "CLOSED"
 
 
 class LoanEvent(Enum):
+    """События, публикуемые для подписчиков выдачи."""
+
     ISSUED = "ISSUED"
     EXTENDED = "EXTENDED"
     RETURNED = "RETURNED"
@@ -30,28 +37,33 @@ class LoanEvent(Enum):
 
 
 class ReservationStatus(Enum):
+    """Состояния бронирования экземпляра."""
+
     ACTIVE = "ACTIVE"
     CONFIRMED = "CONFIRMED"
     CANCELLED = "CANCELLED"
 
 
 class FineStatus(Enum):
+    """Состояния оплаты штрафа."""
+
     PENDING = "PENDING"
     PAID = "PAID"
     WRITTEN_OFF = "WRITTEN_OFF"
 
 
 class InvalidStateTransitionError(Exception):
-    pass
+    """Недопустимый переход состояния экземпляра."""
 
 
 class LoanAlreadyClosedError(Exception):
-    pass
+    """Попытка повторно зарегистрировать завершённую выдачу."""
 
 
-# --- Справочники (уточнение № 5 из ЛР 3) ---
 @dataclass(frozen=True)
 class Author:
+    """Запись справочника авторов с идентификатором и именем."""
+
     author_id: int
     full_name: str
 
@@ -62,6 +74,8 @@ class Author:
 
 @dataclass(frozen=True)
 class Category:
+    """Категория библиотечного каталога."""
+
     category_id: int
     title: str
 
@@ -74,25 +88,35 @@ T_co = TypeVar("T_co", covariant=True)
 
 
 class LibraryIterator(Protocol[T_co]):
+    """Итератор с проверкой наличия следующего элемента."""
+
     def __iter__(self) -> LibraryIterator[T_co]:
+        """Возвращает текущий итератор."""
         return self
 
     @abstractmethod
     def __next__(self) -> T_co:
+        """Возвращает следующий элемент или возбуждает StopIteration."""
         ...
 
     @abstractmethod
     def hasNext(self) -> bool:
+        """Проверяет наличие подходящего элемента без его выдачи."""
         ...
 
 
 class IterableCollection(Protocol[T_co]):
+    """Коллекция, которая предоставляет специализированный итератор."""
+
     def createIterator(self) -> LibraryIterator[T_co]:
+        """Создаёт итератор по элементам коллекции."""
         ...
 
 
 @dataclass(frozen=True)
 class BookDetails:
+    """ISBN, количество страниц и тип переплёта книги."""
+
     isbn: str
     pages: int
     binding: str = "Твёрдый"
@@ -104,6 +128,8 @@ class BookDetails:
 
 @dataclass(frozen=True)
 class JournalDetails:
+    """ISSN журнала и номер выпуска."""
+
     issn: str
     issue: int
 
@@ -114,6 +140,8 @@ class JournalDetails:
 
 @dataclass(frozen=True)
 class EBookDetails:
+    """ISBN, адрес и формат файла электронного издания."""
+
     isbn: str
     url: str
     file_format: str = "PDF"
@@ -128,6 +156,8 @@ PublicationDetails = BookDetails | JournalDetails | EBookDetails
 
 @dataclass(frozen=True)
 class PublicationDescription:
+    """Обязательные сведения и реквизиты для создания издания."""
+
     title: str
     category: Category
     year: int
@@ -149,37 +179,46 @@ class PublicationDescription:
             raise TypeError("Недопустимый тип реквизитов издания")
 
 
-# --- Иерархия изданий ---
 class Publication(ABC, IterableCollection["Copy"]):
+    """Издание в каталоге и его экземпляры."""
+
     def __init__(self, description: PublicationDescription) -> None:
+        """Инициализирует издание по проверенному описанию."""
         self._description = description
         self._copies: list[Copy] = []
 
     @property
     def title(self) -> str:
+        """Возвращает название издания."""
         return self._description.title
 
     @property
     def authors(self) -> tuple[Author, ...]:
+        """Возвращает авторов издания."""
         return self._description.authors
 
     @property
     def details(self) -> PublicationDetails:
+        """Возвращает реквизиты конкретного типа издания."""
         return self._description.details
 
     @property
     def category(self) -> Category:
+        """Возвращает категорию издания."""
         return self._description.category
 
     @property
     def year(self) -> int:
+        """Возвращает год публикации."""
         return self._description.year
 
     @abstractmethod
     def getType(self) -> str:
+        """Возвращает название типа издания."""
         pass
 
     def getFullDescription(self) -> str:
+        """Формирует строку с типом, названием, авторами и годом издания."""
         authors = ", ".join(author.full_name for author in self.authors)
         byline = f" — {authors}" if authors else ""
         return f"[{self.getType()}] {self.title}{byline} ({self.year})"
@@ -190,6 +229,7 @@ class Publication(ABC, IterableCollection["Copy"]):
         ...
 
     def addCopy(self, copy: Copy) -> None:
+        """Добавляет экземпляр copy в перечень экземпляров издания."""
         self._copies.append(copy)
 
     def softDelete(self) -> None:
@@ -198,110 +238,141 @@ class Publication(ABC, IterableCollection["Copy"]):
             copy.softDelete()
 
     def createIterator(self) -> LibraryIterator[Copy]:
+        """Возвращает итератор доступных экземпляров."""
         from iterators import AvailableCopyIterator
+
         return AvailableCopyIterator(self._copies)
 
 
 class Book(Publication):
+    """Печатная книга с ISBN и количеством страниц."""
+
     def __init__(self, description: PublicationDescription) -> None:
+        """Создаёт книгу из описания. Возбуждает ValueError для неподходящих реквизитов."""
         if not isinstance(description.details, BookDetails):
             raise ValueError("Для книги нужны реквизиты BookDetails")
         super().__init__(description)
-        self._book_details = description.details
+        self._bookDetails = description.details
 
     @property
     def isbn(self) -> str:
-        return self._book_details.isbn
+        """Возвращает ISBN издания."""
+        return self._bookDetails.isbn
 
     @property
     def pages(self) -> int:
-        return self._book_details.pages
+        """Возвращает число страниц книги."""
+        return self._bookDetails.pages
 
     def getType(self) -> str:
+        """Возвращает название типа издания."""
         return "Книга"
 
     def catalogKey(self) -> tuple[str | int, ...]:
+        """Возвращает ключ уникальности издания в каталоге."""
         return ("ISBN", self.isbn)
 
 
 class Journal(Publication):
+    """Номер журнала, идентифицируемый ISSN, годом и выпуском."""
+
     def __init__(self, description: PublicationDescription) -> None:
+        """Создаёт выпуск. Возбуждает ValueError для неподходящих реквизитов."""
         if not isinstance(description.details, JournalDetails):
             raise ValueError("Для журнала нужны реквизиты JournalDetails")
         super().__init__(description)
-        self._journal_details = description.details
+        self._journalDetails = description.details
 
     @property
     def issn(self) -> str:
-        return self._journal_details.issn
+        """Возвращает ISSN журнала."""
+        return self._journalDetails.issn
 
     @property
     def issue(self) -> int:
-        return self._journal_details.issue
+        """Возвращает номер выпуска."""
+        return self._journalDetails.issue
 
     def getType(self) -> str:
+        """Возвращает название типа издания."""
         return "Журнал"
 
     def catalogKey(self) -> tuple[str | int, ...]:
+        """Возвращает ключ уникальности издания в каталоге."""
         return ("ISSN", self.issn, self.year, self.issue)
 
 
 class EBook(Publication):
+    """Электронное издание с адресом для чтения."""
+
     def __init__(self, description: PublicationDescription) -> None:
+        """Создаёт электронное издание. Возбуждает ValueError для неподходящих реквизитов."""
         if not isinstance(description.details, EBookDetails):
             raise ValueError("Для электронного издания нужны реквизиты EBookDetails")
         super().__init__(description)
-        self._ebook_details = description.details
+        self._ebookDetails = description.details
 
     @property
     def isbn(self) -> str:
-        return self._ebook_details.isbn
+        """Возвращает ISBN издания."""
+        return self._ebookDetails.isbn
 
     def getType(self) -> str:
+        """Возвращает название типа издания."""
         return "Электронное издание"
 
     def catalogKey(self) -> tuple[str | int, ...]:
+        """Возвращает ключ уникальности издания в каталоге."""
         return ("ISBN", self.isbn)
 
 
-# --- Экземпляр и мягкое удаление ---
 _COPY_TRANSITIONS = {
     CopyState.AVAILABLE: {
-        CopyState.ISSUED, CopyState.RESERVED, CopyState.WRITTEN_OFF,
+        CopyState.ISSUED,
+        CopyState.RESERVED,
+        CopyState.WRITTEN_OFF,
     },
-    CopyState.ISSUED:      {CopyState.AVAILABLE, CopyState.LOST},
-    CopyState.RESERVED:    {CopyState.ISSUED, CopyState.AVAILABLE, CopyState.LOST},
-    CopyState.LOST:        {CopyState.WRITTEN_OFF},
+    CopyState.ISSUED: {CopyState.AVAILABLE, CopyState.LOST},
+    CopyState.RESERVED: {CopyState.ISSUED, CopyState.AVAILABLE, CopyState.LOST},
+    CopyState.LOST: {CopyState.WRITTEN_OFF},
     CopyState.WRITTEN_OFF: set(),
 }
 
 
 class Copy:
+    """Учётная запись физического экземпляра издания."""
+
     def __init__(self, inventory_number: str) -> None:
+        """Создаёт доступный экземпляр. Для пустого номера возбуждает ValueError."""
         if not inventory_number:
             raise ValueError("Инвентарный номер обязателен")
-        self._inventory_number = inventory_number
+        self._inventoryNumber = inventory_number
         self._state = CopyState.AVAILABLE
-        self._is_deleted = False
+        self._isDeleted = False
 
     @property
     def inventoryNumber(self) -> str:
-        return self._inventory_number
+        """Возвращает инвентарный номер экземпляра."""
+        return self._inventoryNumber
 
     @property
     def state(self) -> CopyState:
+        """Возвращает учётное состояние экземпляра."""
         return self._state
 
     @property
     def isDeleted(self) -> bool:
-        return self._is_deleted
+        """Возвращает признак мягкого удаления."""
+        return self._isDeleted
 
     @property
     def isAvailable(self) -> bool:
-        return (not self._is_deleted) and (self._state is CopyState.AVAILABLE)
+        """Проверяет, можно ли выдать экземпляр."""
+        return (not self._isDeleted) and (self._state is CopyState.AVAILABLE)
 
     def changeState(self, new_state: CopyState) -> None:
-        if self._is_deleted:
+        """Устанавливает new_state. Запрещённый переход вызывает InvalidStateTransitionError."""
+        if self._isDeleted:
             raise InvalidStateTransitionError("Экземпляр деактивирован (soft delete)")
         if new_state not in _COPY_TRANSITIONS[self._state]:
             raise InvalidStateTransitionError(
@@ -311,67 +382,86 @@ class Copy:
 
     def softDelete(self) -> None:
         """Деактивирует экземпляр с сохранением истории выдач."""
-        self._is_deleted = True
+        self._isDeleted = True
         if self._state is CopyState.AVAILABLE:
             self._state = CopyState.WRITTEN_OFF
 
 
-# --- Наблюдатель (интерфейс) ---
 class LoanObserver(Protocol):
+    """Подписчик на события выдачи."""
+
     def update(self, loan: Loan, event: LoanEvent) -> None:
+        """Обрабатывает событие event по выдаче loan."""
         ...
 
 
 class LoanSubject(Protocol):
+    """Интерфейс управления подписчиками выдачи."""
+
     def attach(self, observer: LoanObserver) -> None:
+        """Подписывает observer на события выдачи однократно."""
         ...
 
     def detach(self, observer: LoanObserver) -> None:
+        """Снимает подписку observer, если она есть."""
         ...
 
 
-# --- Штраф и выдача ---
 class Fine:
+    """Начисление за нарушение срока возврата."""
+
     MAX_AMOUNT: float = 5000.0
 
     def __init__(self, fine_id: int, amount: float, reason: str) -> None:
+        """Создаёт штраф с причиной. Для суммы за пределами лимита возбуждает ValueError."""
         if amount < 0 or amount > Fine.MAX_AMOUNT:
             raise ValueError("Некорректная сумма штрафа")
-        self._fine_id = fine_id
+        self._fineId = fine_id
         self._amount = amount
         self._reason = reason
         self._status = FineStatus.PENDING
 
     @property
     def amount(self) -> float:
+        """Возвращает сумму штрафа."""
         return self._amount
 
     @property
     def status(self) -> FineStatus:
+        """Возвращает статус штрафа."""
         return self._status
 
 
 class User(ABC):
+    """Базовый пользователь библиотеки."""
+
     def __init__(self, login: str) -> None:
+        """Инициализирует пользователя. Для пустого логина возбуждает ValueError."""
         if not login.strip():
             raise ValueError("Логин обязателен")
         self._login = login
 
     @property
     def login(self) -> str:
+        """Возвращает логин пользователя."""
         return self._login
 
     @abstractmethod
     def getRole(self) -> str:
+        """Возвращает идентификатор роли пользователя."""
         ...
 
 
 class Reader(User):
+    """Читатель с историей выдач и начислений."""
+
     def __init__(self, login: str) -> None:
+        """Регистрирует логин читателя и открывает историю выдач."""
         super().__init__(login)
         self._loans: list[Loan] = []
 
     def getRole(self) -> str:
+        """Возвращает идентификатор роли пользователя."""
         return "READER"
 
     def _registerLoan(self, loan: Loan) -> None:
@@ -379,10 +469,12 @@ class Reader(User):
 
     @property
     def fines(self) -> tuple[Fine, ...]:
+        """Возвращает штрафы по всем выдачам читателя."""
         return tuple(fine for loan in self._loans for fine in loan.getFines())
 
     @property
     def totalDebt(self) -> float:
+        """Вычисляет сумму неоплаченных штрафов читателя."""
         return sum(
             (fine.amount for fine in self.fines if fine.status is FineStatus.PENDING),
             0.0,
@@ -392,21 +484,28 @@ class Reader(User):
 class Loan(LoanSubject):
     """Выдача экземпляра читателю и история её закрытия."""
 
-    def __init__(self, loan_id: int, reader: Reader, copy: Copy,
-                 issue_date: date | None = None, days: int = 14) -> None:
+    def __init__(
+        self,
+        loan_id: int,
+        reader: Reader,
+        copy: Copy,
+        issue_date: date | None = None,
+        days: int = 14,
+    ) -> None:
+        """Оформляет выдачу читателю. Проверяет типы, срок и допустимость смены состояния."""
         if not isinstance(reader, Reader) or not isinstance(copy, Copy):
             raise TypeError("Для выдачи требуются Reader и Copy")
         if days < 1:
             raise ValueError("Срок выдачи должен быть положительным")
-        self._loan_id = loan_id
+        self._loanId = loan_id
         self._reader = reader
         self._copy = copy
-        self._issue_date = issue_date or date.today()
-        self._due_date = self._issue_date + timedelta(days=days)
-        self._return_date: date | None = None
+        self._issueDate = issue_date or date.today()
+        self._dueDate = self._issueDate + timedelta(days=days)
+        self._returnDate: date | None = None
         self._status = LoanStatus.ACTIVE
         self._extensions = 0
-        self._fines: list[Fine] = []  # Композиция Loan *-- Fine
+        self._fines: list[Fine] = []
         self._observers: list[LoanObserver] = []
 
         self._copy.changeState(CopyState.ISSUED)
@@ -414,25 +513,31 @@ class Loan(LoanSubject):
 
     @property
     def loanId(self) -> int:
-        return self._loan_id
+        """Возвращает идентификатор выдачи."""
+        return self._loanId
 
     @property
     def readerLogin(self) -> str:
+        """Возвращает логин получателя экземпляра."""
         return self._reader.login
 
     @property
     def copy(self) -> Copy:
+        """Возвращает экземпляр, связанный с выдачей."""
         return self._copy
 
     @property
     def status(self) -> LoanStatus:
+        """Возвращает статус выдачи."""
         return self._status
 
     def attach(self, observer: LoanObserver) -> None:
+        """Подписывает observer на события выдачи однократно."""
         if observer not in self._observers:
             self._observers.append(observer)
 
     def detach(self, observer: LoanObserver) -> None:
+        """Снимает подписку observer, если она есть."""
         if observer in self._observers:
             self._observers.remove(observer)
 
@@ -446,7 +551,7 @@ class Loan(LoanSubject):
             raise ValueError("Продление выдачи невозможно")
         if extra_days < 1:
             raise ValueError("Срок продления должен быть положительным")
-        self._due_date += timedelta(days=extra_days)
+        self._dueDate += timedelta(days=extra_days)
         self._extensions += 1
         self._notify(LoanEvent.EXTENDED)
 
@@ -454,15 +559,13 @@ class Loan(LoanSubject):
         """Фиксирует наступившую просрочку и возвращает признак перехода."""
         if self._status is not LoanStatus.ACTIVE:
             return False
-        if (onDate or date.today()) <= self._due_date:
+        if (onDate or date.today()) <= self._dueDate:
             return False
         self._status = LoanStatus.OVERDUE
         self._notify(LoanEvent.OVERDUE)
         return True
 
-    def registerReturn(
-        self, return_date: date | None = None, daily_rate: float = 50.0
-    ) -> None:
+    def registerReturn(self, return_date: date | None = None, daily_rate: float = 50.0) -> None:
         """Закрывает выдачу и при просрочке добавляет штраф.
 
         Для закрытой выдачи возбуждает LoanAlreadyClosedError. Дата до
@@ -471,21 +574,21 @@ class Loan(LoanSubject):
         if self._status is LoanStatus.CLOSED:
             raise LoanAlreadyClosedError("Выдача уже закрыта")
         actualDate = return_date or date.today()
-        if actualDate < self._issue_date:
+        if actualDate < self._issueDate:
             raise ValueError("Дата возврата раньше даты выдачи")
         if not isfinite(daily_rate) or daily_rate < 0:
             raise ValueError("Некорректный дневной тариф")
         if not self._copy.isDeleted and self._copy.state is not CopyState.ISSUED:
             raise InvalidStateTransitionError("Экземпляр не числится выданным")
 
-        overdueDays = max(0, (actualDate - self._due_date).days)
+        overdueDays = max(0, (actualDate - self._dueDate).days)
         overdueDetectedOnReturn = overdueDays > 0 and self._status is LoanStatus.ACTIVE
         if overdueDays > 0:
             amount = min(overdueDays * daily_rate, Fine.MAX_AMOUNT)
             fine = Fine(len(self._fines) + 1, amount, f"Просрочка {overdueDays} дн.")
             self._fines.append(fine)
 
-        self._return_date = actualDate
+        self._returnDate = actualDate
         self._status = LoanStatus.CLOSED
         if not self._copy.isDeleted:
             self._copy.changeState(CopyState.AVAILABLE)
