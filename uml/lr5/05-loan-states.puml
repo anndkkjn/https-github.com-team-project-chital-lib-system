@@ -9,8 +9,7 @@ state "Открытая выдача" as Open {
   [*] --> ACTIVE
   ACTIVE : entry / установить ACTIVE
   ACTIVE : do / ожидать продления, проверки срока или возврата
-  ACTIVE : extend(extra_days) [продление доступно]
-  ACTIVE : / увеличить срок, _notify(EXTENDED)
+  ACTIVE : extend(extra_days) [доступно и extra_days > 0] / увеличить срок\nи опубликовать EXTENDED
   OVERDUE : entry / установить OVERDUE, _notify(OVERDUE)
   OVERDUE : do / ожидать возврата
   ACTIVE -right-> OVERDUE : checkOverdue(onDate)\n[onDate позже срока]

@@ -11,25 +11,22 @@ participant "reader: Reader" as Reader
 Librarian -> Copy : isAvailable
 activate Copy
 Copy --> Librarian : доступность
- deactivate Copy
+deactivate Copy
 break экземпляр недоступен
   note over Librarian,Copy : Выдача не оформляется
 end
 create participant "loan: Loan" as Loan
 Librarian -> Loan : <<create>> Loan(loan_id, reader, copy, issue_date, days)
 activate Loan
-Loan -> Loan : ~_~_init~_~_(loan_id, reader, copy, issue_date, days)
-activate Loan
 note over Loan : Рассчитать срок возврата\nУстановить статус ACTIVE
 Loan -> Copy : changeState(ISSUED)
 activate Copy
 Copy --> Loan : состояние изменено
- deactivate Copy
+deactivate Copy
 Loan -> Reader : _registerLoan(self)
 activate Reader
 Reader --> Loan : выдача зарегистрирована
- deactivate Reader
- deactivate Loan
+deactivate Reader
 Loan --> Librarian : loan
- deactivate Loan
+deactivate Loan
 @enduml
