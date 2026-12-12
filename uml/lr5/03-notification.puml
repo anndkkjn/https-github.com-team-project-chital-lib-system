@@ -1,0 +1,35 @@
+@startuml
+skinparam defaultFontName DejaVu Sans
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam monochrome true
+skinparam responseMessageBelowArrow true
+hide footbox
+participant "loan: Loan" as Loan
+participant "observer:\nNotificationObserver" as Observer
+participant "queue:\nQueuedNotifier" as Queue
+participant "transport:\nNotifier" as Transport
+actor "Планировщик" as Scheduler
+activate Loan
+Loan -> Observer : update(loan, event)
+activate Observer
+Observer -> Queue : send(recipient, message)
+activate Queue
+note right of Queue : Поставить сообщение\nв локальную очередь
+Queue --> Observer : true
+ deactivate Queue
+note over Observer : Записать факт приёма в очередь
+Observer --> Loan
+ deactivate Observer
+ deactivate Loan
+== Фоновая доставка ==
+Scheduler ->> Queue : deliverNext()
+activate Queue
+opt в очереди есть сообщение
+  Queue -> Transport : send(recipient, message)
+  activate Transport
+  Transport --> Queue : результат отправки
+  deactivate Transport
+end
+ deactivate Queue
+@enduml

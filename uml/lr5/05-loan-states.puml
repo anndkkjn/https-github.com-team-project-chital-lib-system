@@ -1,0 +1,33 @@
+@startuml
+skinparam defaultFontName DejaVu Sans
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam monochrome true
+state "Открытая выдача" as Open {
+  state ACTIVE
+  state OVERDUE
+  [*] --> ACTIVE
+  ACTIVE : entry / установить ACTIVE
+  ACTIVE : do / ожидать продления, проверки срока или возврата
+  ACTIVE : extend(extra_days) [продление доступно]
+  ACTIVE : / увеличить срок, _notify(EXTENDED)
+  OVERDUE : entry / установить OVERDUE, _notify(OVERDUE)
+  OVERDUE : do / ожидать возврата
+  ACTIVE -right-> OVERDUE : checkOverdue(onDate)\n[onDate позже срока]
+}
+state "Регистрация возврата" as Closing
+Closing : do / рассчитать просрочку и начислить штраф при необходимости
+state CLOSED
+CLOSED : entry / записать дату возврата и установить CLOSED
+CLOSED : entry / обновить Copy, если экземпляр не удалён
+CLOSED : entry / опубликовать события завершения
+[*] --> Open : / Copy → ISSUED, зарегистрировать выдачу у Reader
+Open --> Closing : registerReturn(return_date, daily_rate)\n[данные возврата допустимы]
+Closing --> CLOSED
+CLOSED --> [*]
+note right of CLOSED
+  События: OVERDUE при выявлении
+  просрочки на возврате, затем RETURNED.
+  Запись Loan остаётся в истории.
+end note
+@enduml

@@ -1,0 +1,30 @@
+@startuml
+skinparam defaultFontName DejaVu Sans
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam monochrome true
+skinparam classAttributeIconSize 0
+hide empty members
+class Loan {
+  +checkOverdue(onDate): bool
+  +registerReturn(return_date, daily_rate): void
+  +extend(extra_days): void
+  #_notify(event): void
+}
+interface LoanObserver {
+  +update(loan, event): void
+}
+class NotificationObserver
+class QueuedNotifier {
+  +send(recipient, message): bool
+  +deliverNext(): bool | None
+}
+interface Notifier {
+  +send(recipient, message): bool
+}
+Loan --> LoanObserver : подписки
+LoanObserver <|.. NotificationObserver
+NotificationObserver --> Notifier : отправка
+Notifier <|.. QueuedNotifier
+QueuedNotifier --> Notifier : транспорт
+@enduml

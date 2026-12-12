@@ -1,0 +1,59 @@
+@startuml
+skinparam defaultFontName DejaVu Sans
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam monochrome true
+skinparam responseMessageBelowArrow true
+hide footbox
+actor "Библиотекарь" as Librarian
+participant "loan: Loan" as Loan
+participant "copy: Copy" as Copy
+participant "observer:\nLoanObserver" as Observer
+Librarian -> Loan : registerReturn(return_date, daily_rate)
+activate Loan
+break статус CLOSED
+  Loan --> Librarian : LoanAlreadyClosedError
+end
+break недопустимая дата или тариф
+  Loan --> Librarian : ValueError
+end
+break экземпляр не удалён и его статус отличается от ISSUED
+  Loan --> Librarian : InvalidStateTransitionError
+end
+alt дата возврата позже срока
+  create participant "fine: Fine" as Fine
+  Loan -> Fine : <<create>> Fine(fine_id, amount, reason)
+  note over Loan : Добавить штраф к выдаче
+else возврат в срок
+  note over Loan : Продолжить без штрафа
+end
+note over Loan : Записать дату возврата\nУстановить CLOSED
+opt экземпляр не удалён
+  Loan -> Copy : changeState(AVAILABLE)
+  activate Copy
+  Copy --> Loan : состояние изменено
+  deactivate Copy
+end
+opt просрочка впервые выявлена при возврате
+  Loan -> Loan : _notify(OVERDUE)
+  activate Loan
+  loop для каждого подписчика
+    Loan -> Observer : update(self, OVERDUE)
+    activate Observer
+    Observer --> Loan
+    deactivate Observer
+  end
+  deactivate Loan
+end
+Loan -> Loan : _notify(RETURNED)
+activate Loan
+loop для каждого подписчика
+  Loan -> Observer : update(self, RETURNED)
+  activate Observer
+  Observer --> Loan
+  deactivate Observer
+end
+deactivate Loan
+Loan --> Librarian : возврат зарегистрирован
+ deactivate Loan
+@enduml
